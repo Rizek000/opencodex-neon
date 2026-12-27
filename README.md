@@ -39,15 +39,18 @@ python3 -I neon.py apply "$project"
 
 Both answers should be **496**. Ask a follow-up in the same chat to check that Neon remembers the task.
 
+**Upgrading an existing install?** Save your work. From the updated integration folder, run `python3 -I neon.py destroy --keep-client` followed by `python3 -I neon.py apply "$project"`. This keeps your conversations and restarts the desktop client once. Live progress appears on new turns, including in existing chats.
+
 ## How it works
 
 ![Codex passes the task to Neon in Antigravity. Neon can consult Astra, check its answer and return the result.](assets/session.svg)
 
 - **One project.** The picker entry can appear globally. Only the authorized project gets the delegation tool and the Neon XHigh default for new chats. One installation supports one project.
 - **One conversation per chat.** A loopback selector requests a local tool call. The tool verifies workspace approval and sends the current text task to the sandboxed Antigravity CLI. Follow-ups resume the same CLI conversation.
+- **Live progress.** The chat shows when Neon starts, what it’s doing and how many actions it has completed. It groups rapid updates about every 15 seconds. During quiet stretches, you’ll see elapsed time. Progress messages omit file names, commands, arguments and tool output.
 - **Optional second opinion.** Neon can send selected context to a temporary, read-only GPT-6.3 Astra worker at xhigh. This can use both subscriptions. Keep sensitive data out of prompts and review the [security policy](SECURITY.md).
 
-Send, edit or queue a text prompt in the project chat. Background messages and automatic retries are blocked. For a task about another repository, identify it explicitly or paste a non-sensitive excerpt.
+Send, edit or queue a text prompt in the project chat. Each progress update checks the same running task. Use **Stop** to interrupt it. Actions already completed stay in effect. Background messages and automatic retries are blocked. For a task about another repository, identify it explicitly or paste a non-sensitive excerpt.
 
 The CLI runs without interactive approvals. If it blocks an action, the chat identifies the type of action and withholds the partial reply. Check what already ran before retrying. You can ask Neon to continue using only the context you supply.
 

@@ -7,7 +7,9 @@ import json
 import os
 import signal
 import sys
+import time
 import uuid
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -35,12 +37,12 @@ if __name__ == "__main__":
         ]
     )
 TOOL = {
-    "name": "delegate",
-    "description": "Run a complete user-directed task in the local Neon XHigh agent, limited to the authorized project. Only available on the Neon agent selector. Never use as a model API.",
+    "name": "neon",
+    "title": "Neon XHigh",
+    "description": "Run a complete user task with Neon XHigh in the authorized project. Pass a task once, then use an empty object for the same turn's next update. Never use as a model API.",
     "inputSchema": {
         "type": "object",
         "properties": {"task": {"type": "string", "minLength": 1, "maxLength": 64000}},
-        "required": ["task"],
         "additionalProperties": False,
     },
 }
@@ -48,6 +50,136 @@ TOOL = {
 
 class Refusal(Exception):
     pass
+
+
+# Only these labels leave the local CLI while a turn is running. Never
+# forward arguments, tool output, generated text or arbitrary tool names.
+ACTIVITIES = {
+    "files": ("Reading files", "file read"),
+    "search": ("Searching the project", "project search"),
+    "edits": ("Editing files", "edit"),
+    "command": ("Running a command", "command"),
+    "web": ("Searching the web", "web search"),
+    "astra": ("Checking with Astra", "Astra check"),
+    "slack": ("Searching Slack", "Slack search"),
+    "channel": ("Reading Slack channels", "channel read"),
+    "thread": ("Reading Slack threads", "thread read"),
+    "other": ("Using a tool", "other tool call"),
+}
+
+
+def category(step):
+    name = step.get("tool_name")
+    if not isinstance(name, str):
+        return "other"
+    if name == "call_mcp_tool":
+        info = step.get("tool_info")
+        args = info.get("parameters") if isinstance(info, dict) else None
+        if not isinstance(args, dict):
+            return "other"
+        tool = args.get("ToolName")
+        if not isinstance(tool, str):
+            return "other"
+        if tool == "ask_astra" and args.get("ServerName") == "ocx-astra":
+            return "astra"
+        if tool.startswith("slack_search"):
+            return "slack"
+        return {"slack_read_channel": "channel", "slack_read_thread": "thread"}.get(
+            tool, "other"
+        )
+    return {
+        "read_file": "files",
+        "grep_search": "search",
+        "find_by_name": "search",
+        "list_dir": "search",
+        "write_file": "edits",
+        "edit_file": "edits",
+        "run_command": "command",
+        "search_web": "web",
+    }.get(name, "other")
+
+
+class Activity:
+    def __init__(self):
+        self.started = time.monotonic()
+        self.proc = None
+        self.finishing = False
+        self.attached = asyncio.Event()
+        self.attached.set()
+        self.steps = {}
+        self.changed = asyncio.Event()
+        self.next_report = 0
+
+    def set_attached(self, attached):
+        # Codex can cancel an outstanding tool call, but sends no cancellation
+        # between calls. Park the dedicated CLI group before returning progress.
+        if self.attached.is_set() == attached:
+            return
+        # A tool may outlive the group leader.
+        if self.proc is not None:
+            try:
+                os.killpg(self.proc.pid, signal.SIGCONT if attached else signal.SIGSTOP)
+            except ProcessLookupError:
+                pass
+        if attached:
+            self.attached.set()
+        else:
+            self.attached.clear()
+
+    def update(self, step):
+        if not isinstance(step, dict):
+            return
+        index = step.get("step_index")
+        status = step.get("state")
+        if step.get("step_type") != "tool" or type(index) is not int:
+            return
+        if status not in ("ACTIVE", "DONE", "ERROR"):
+            return
+        previous = self.steps.get(index)
+        if previous and previous[0] != "ACTIVE":
+            return
+        label = category(step)
+        if previous and label == "other":
+            label = previous[1]
+        if previous != (status, label):
+            self.steps[index] = (status, label)
+            self.changed.set()
+
+    async def next_change(self):
+        # Announce the first tool immediately. Group rapid changes together.
+        await self.changed.wait()
+        delay = self.next_report - time.monotonic()
+        if delay > 0:
+            await asyncio.sleep(delay)
+
+    def summary(self):
+        if self.changed.is_set():
+            self.next_report = time.monotonic() + 15
+            self.changed.clear()
+        elapsed = int(time.monotonic() - self.started)
+        elapsed = (
+            f"{elapsed // 60}m {elapsed % 60:02d}s" if elapsed >= 60 else f"{elapsed}s"
+        )
+        stage = "Waiting for Neon" if self.proc else "Connecting to Antigravity"
+        if self.steps:
+            stage = "Neon"
+        counts = Counter()
+        errors = 0
+        for state, label in self.steps.values():
+            if state == "ACTIVE":
+                stage = ACTIVITIES[label][0]
+            elif state == "DONE":
+                counts[label] += 1
+            else:
+                errors += 1
+        parts = [stage, elapsed]
+        for label, count in counts.items():
+            noun = ACTIVITIES[label][1]
+            suffix = "" if count == 1 else "es" if noun.endswith("search") else "s"
+            parts.append(f"{count} {noun}{suffix}")
+        if errors:
+            parts.append(f"{errors} failed tool call" + ("s" if errors != 1 else ""))
+        return " · ".join(parts)
 
 
 def validate(params):
@@ -98,10 +230,13 @@ def validate(params):
     thread = str(uuid.UUID(turn["thread_id"]))
     tid = str(uuid.UUID(turn["turn_id"]))
     args = params.get("arguments", {})
+    if params.get("name") != TOOL["name"] or not isinstance(args, dict):
+        raise Refusal("Expected the Neon project tool.")
+    if not args:
+        return thread, tid, None
     task = args.get("task")
     if (
-        params.get("name") != "delegate"
-        or set(args) != {"task"}
+        set(args) != {"task"}
         or not isinstance(task, str)
         or not task.strip()
         or len(task) > 64000
@@ -116,24 +251,42 @@ def cancel_once(job):
         job.cancel()
 
 
-async def stop(proc):
-    # Keep the chat lock while cleaning up, even if cancellation arrives
-    # after normal cleanup has begun or the MCP connection closes.
-    cleanup = asyncio.create_task(stop_group(proc))
+async def finish_operation(operation):
+    # Keep the chat lock through process creation and cleanup, even if
+    # repeated cancellation arrives before we have a process handle.
+    pending = asyncio.create_task(operation)
     cancelled = False
-    while not cleanup.done():
+    while not pending.done():
         try:
-            await asyncio.shield(cleanup)
+            await asyncio.shield(pending)
         except asyncio.CancelledError:
             cancelled = True
-    cleanup.result()
+    return pending.result(), cancelled
+
+
+async def launch(*args, **kwargs):
+    proc, cancelled = await finish_operation(
+        asyncio.create_subprocess_exec(*args, start_new_session=True, **kwargs)
+    )
+    if cancelled:
+        await stop(proc)
+        raise asyncio.CancelledError
+    return proc
+
+
+async def stop(proc, paused=False):
+    _, cancelled = await finish_operation(stop_group(proc, paused))
     if cancelled:
         raise asyncio.CancelledError
 
 
-async def stop_group(proc):
+async def stop_group(proc, paused):
     # A CLI may exit before its tools. Signal the private process group as a unit.
-    for sig, tries in ((signal.SIGTERM, 20), (signal.SIGKILL, 10)):
+    # Never resume an abandoned group, even if a tool ignores SIGTERM.
+    signals = [(signal.SIGKILL, 10)]
+    if not paused:
+        signals.insert(0, (signal.SIGTERM, 20))
+    for sig, tries in signals:
         try:
             os.killpg(proc.pid, sig)
         except ProcessLookupError:
@@ -158,14 +311,13 @@ async def stop_group(proc):
 
 
 async def check(cmd):
-    proc = await asyncio.create_subprocess_exec(
+    proc = await launch(
         *cmd,
         cwd=ROOT,
         env=ENV,
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
-        start_new_session=True,
     )
     try:
         data, _ = await asyncio.wait_for(proc.communicate(), 15)
@@ -265,20 +417,19 @@ async def finish_task(proc, result, diagnostics, grace=4):
     return task_result(result, code, notice)
 
 
-async def delegate(params):
-    thread, tid, task = validate(params)
+async def delegate(thread, tid, task, activity):
     fd = os.open(ROOT, os.O_RDONLY)
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:
             raise Refusal("Neon setup is changing. Try again after it completes.")
-        return await run_task(thread, tid, task)
+        return await run_task(thread, tid, task, activity)
     finally:
         os.close(fd)
 
 
-async def run_task(thread, tid, task):
+async def run_task(thread, tid, task, activity):
     if Path.cwd() != WORK or not (ROOT / "installed.json").is_file():
         raise Refusal(
             "Open the authorized project in Codex to run this agent. No task was sent."
@@ -331,11 +482,10 @@ async def run_task(thread, tid, task):
             cmd.extend(["--conversation", str(uuid.UUID(previous))])
         state["turn"] = tid
         save(path, state)
-        proc = await asyncio.create_subprocess_exec(
+        proc = await launch(
             *cmd,
             cwd=WORK,
             env=ENV,
-            start_new_session=True,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -363,6 +513,9 @@ async def run_task(thread, tid, task):
                             raise Refusal(
                                 "Antigravity could not resume this chat. Start a new Neon chat."
                             )
+                        # Initialization may finish while Codex is between polls.
+                        await activity.attached.wait()
+                        activity.proc = proc
                         state["conversation"] = cid
                         save(path, state)
                         initialized = True
@@ -376,23 +529,114 @@ async def run_task(thread, tid, task):
                         )
                         await proc.stdin.drain()
                         proc.stdin.close()
+                    elif event.get("event") == "step_update" and initialized:
+                        activity.update(event.get("step_update"))
                     elif event.get("event") == "result" and initialized:
                         result = event["result"]
                         break
+                # The last bytes may have been buffered before SIGSTOP.
+                # Start the bounded exit wait only once the CLI can run again.
+                await activity.attached.wait()
+                activity.finishing = True
                 return await finish_task(proc, result, diagnostics)
         finally:
             diagnostics.cancel()
-            await stop(proc)
+            paused = activity.proc is not None and not activity.attached.is_set()
+            activity.proc = None
+            await stop(proc, paused)
+
+
+class Turns:
+    """Keep one CLI job per user turn. Only a matching poll may collect it."""
+
+    def __init__(self):
+        self.runs = {}
+        self.jobs = set()
+
+    def finished(self, job):
+        self.jobs.discard(job)
+        if not job.cancelled():
+            # A disconnected client may never collect the final result.
+            job.exception()
+
+    def expire(self, key):
+        job, _, _ = self.runs.pop(key)
+        cancel_once(job)
+
+    def idle(self, key):
+        job, activity, _ = self.runs[key]
+        if not job.done():
+            self.expire(key)
+            return
+        # A late poll can still collect a finished reply or refusal, without
+        # keeping a CLI process running. Never store results on disk.
+        timer = asyncio.get_running_loop().call_later(120, self.expire, key)
+        self.runs[key] = (job, activity, timer)
+
+    async def close(self):
+        for _, _, timer in self.runs.values():
+            if timer:
+                timer.cancel()
+        self.runs.clear()
+        for job in self.jobs:
+            cancel_once(job)
+        await asyncio.gather(*self.jobs, return_exceptions=True)
+
+    async def poll(self, params, first=10, interval=50, lease=12):
+        thread, tid, task = validate(params)
+        key = (thread, tid)
+        if task is not None:
+            if key in self.runs:
+                raise Refusal("Neon is already working on this turn.")
+            activity = Activity()
+            job = asyncio.create_task(delegate(thread, tid, task, activity))
+            self.jobs.add(job)
+            job.add_done_callback(self.finished)
+        else:
+            if key not in self.runs:
+                raise Refusal(
+                    "No live Neon task for this turn. Check for partial work before retrying."
+                )
+            job, activity, timer = self.runs[key]
+            if timer is None:
+                raise Refusal("This turn is already waiting for an update.")
+            timer.cancel()
+        self.runs[key] = (job, activity, None)
+        changed = asyncio.create_task(activity.next_change())
+        try:
+            activity.set_attached(True)
+            await asyncio.wait(
+                {job, changed},
+                timeout=first if task is not None else interval,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if activity.finishing and not job.done():
+                # Do not suspend a process in its short exit grace period.
+                await asyncio.shield(job)
+            if job.done():
+                answer = job.result()
+                # An answer that looks like a progress record is still text.
+                return "[Neon reply] " + answer
+            activity.set_attached(False)
+            message = "[Neon progress] " + activity.summary()
+            timer = asyncio.get_running_loop().call_later(lease, self.idle, key)
+            self.runs[key] = (job, activity, timer)
+            return message
+        finally:
+            changed.cancel()
+            if self.runs[key][2] is None:
+                self.expire(key)
+                await asyncio.gather(job, return_exceptions=True)
 
 
 def send(i, **fields):
     print(json.dumps({"jsonrpc": "2.0", "id": i, **fields}), flush=True)
 
 
-async def call(i, params):
+async def call(i, params, turns):
     failed = True
     try:
-        text = await delegate(params)
+        text = await turns.poll(params)
         failed = False
     except Refusal as e:
         text = str(e)
@@ -419,6 +663,7 @@ async def main():
         lambda: asyncio.StreamReaderProtocol(reader), sys.stdin
     )
     pending = {}
+    turns = Turns()
     loop.add_signal_handler(signal.SIGTERM, cancel_once, asyncio.current_task())
     try:
         async for line in reader:
@@ -445,7 +690,7 @@ async def main():
             elif method == "ping":
                 send(i, result={})
             elif method == "tools/call" and i not in pending:
-                pending[i] = asyncio.create_task(call(i, params))
+                pending[i] = asyncio.create_task(call(i, params, turns))
                 pending[i].add_done_callback(lambda _, key=i: pending.pop(key, None))
             else:
                 send(i, error={"code": -32601, "message": "Unsupported request"})
@@ -454,6 +699,7 @@ async def main():
         for job in tasks:
             cancel_once(job)
         await asyncio.gather(*tasks, return_exceptions=True)
+        await turns.close()
 
 
 if __name__ == "__main__":

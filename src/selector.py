@@ -10,14 +10,16 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODEL = "antigravity-xhigh"
-TOOL = "mcp__neon_agent__delegate"
+LEGACY = "mcp__neon_agent__delegate"
+TOOL = "mcp__neon_agent__neon"
 PORT = int(sys.argv[1]) if __name__ == "__main__" else 0
 LIMIT = 16 * 1024 * 1024
 
 
-def action(name, args):
+def action(name, args, update=None):
     return {
         "role": "assistant",
+        **({"content": update} if update else {}),
         "tool_calls": [
             {
                 "index": 0,
@@ -61,15 +63,22 @@ def select(data):
                 "Start a fresh Neon agent task. Unrelated tool results cannot be forwarded."
             )
         name = calls[0]["function"]["name"]
-        if name == TOOL:
-            text = last.get("content", "")
-            return final(
-                re.sub(r"^Wall time: [0-9.]+ seconds\s+Output:\s*", "", text, count=1)
-                or "No agent reply was returned."
+        if name in (LEGACY, TOOL):
+            text = re.sub(
+                r"^Wall time: [0-9.]+ seconds\s+Output:\s*",
+                "",
+                last.get("content", ""),
+                count=1,
             )
+            if name == TOOL and text.startswith("[Neon progress] "):
+                return action(TOOL, {}, text.removeprefix("[Neon progress] "))
+            if name == TOOL:
+                text = text.removeprefix("[Neon reply] ")
+            return final(text or "No agent reply was returned.")
         if name != "tool_search" or TOOL not in tools:
             return final(
-                "The Neon agent tool is unavailable. Restart Codex to reload the local MCP server."
+                "No task was sent. The current Neon tool is unavailable. "
+                "Reopen the project after updating the integration."
             )
         last = messages[-3]
     if last.get("role") != "user":
@@ -89,10 +98,12 @@ def select(data):
         )
     ):
         return final("No user task was found.")
+    # Resumed chats can advertise the former delegate tool from history.
+    # Accept an in-flight reply above, but never start a task through it.
     if TOOL in tools:
-        return action(TOOL, {"task": task})
+        return action(TOOL, {"task": task}, "Starting Neon XHigh…")
     if "tool_search" in tools:
-        return action("tool_search", {"query": "neon_agent delegate", "limit": 1})
+        return action("tool_search", {"query": "neon_agent neon", "limit": 1})
     return final(
         "This entry needs the Codex desktop client and the local Neon MCP tool."
     )
@@ -139,7 +150,14 @@ class Handler(BaseHTTPRequestHandler):
         if data.get("stream"):
             mime = "text/event-stream"
             body = ""
-            for delta, reason in [(message, None), ({}, finish)]:
+            parts = [message]
+            if message.get("content") and message.get("tool_calls"):
+                parts = [
+                    {"role": "assistant", "content": message["content"]},
+                    {"tool_calls": message["tool_calls"]},
+                ]
+            for delta in [*parts, {}]:
+                reason = None if delta else finish
                 chunk = dict(
                     common,
                     object="chat.completion.chunk",

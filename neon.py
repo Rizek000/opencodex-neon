@@ -259,7 +259,7 @@ def check_selector(provider):
         {
             "model": provider["defaultModel"],
             "messages": [{"role": "user", "content": "check"}],
-            "tools": [{"function": {"name": "mcp__neon_agent__delegate"}}],
+            "tools": [{"function": {"name": "mcp__neon_agent__neon"}}],
         }
     )
     for _ in range(5):
@@ -275,7 +275,7 @@ def check_selector(provider):
             if response.status == 200:
                 msg = json.loads(response.read(8192))["choices"][0]["message"]
                 fn = msg["tool_calls"][0]["function"]
-                if fn["name"] == "mcp__neon_agent__delegate" and json.loads(
+                if fn["name"] == "mcp__neon_agent__neon" and json.loads(
                     fn["arguments"]
                 ) == {"task": "check"}:
                     return
