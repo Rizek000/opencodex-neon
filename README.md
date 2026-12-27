@@ -47,7 +47,11 @@ Both answers should be **496**. Ask a follow-up in the same chat to check that N
 - **One conversation per chat.** A loopback selector requests a local tool call. The tool verifies workspace approval and sends the current text task to the sandboxed Antigravity CLI. Follow-ups resume the same CLI conversation.
 - **Optional second opinion.** Neon can send selected context to a temporary, read-only GPT-6.3 Astra worker at xhigh. This can use both subscriptions. Keep sensitive data out of prompts and review the [security policy](SECURITY.md).
 
-Only text tasks are supported. Interactive CLI approval prompts cannot be answered inside the chat. Generated files under `.codex` and `.agents` can contain local paths. Keep them out of version control.
+Send, edit or queue a text prompt in the project chat. Background messages and automatic retries are blocked. For a task about another repository, identify it explicitly or paste a non-sensitive excerpt.
+
+The CLI runs without interactive approvals. If it blocks an action, the chat identifies the type of action and withholds the partial reply. Check what already ran before retrying. You can ask Neon to continue using only the context you supply.
+
+Generated files under `.codex` and `.agents` can contain local paths. Keep them out of version control.
 
 ## Remove
 

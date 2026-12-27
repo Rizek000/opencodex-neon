@@ -113,6 +113,92 @@ class Tests(unittest.TestCase):
             with patch.dict(turn, {key: val}), self.assertRaises(agent["Refusal"]):
                 agent["validate"](self.req)
 
+    def test_composer_submissions(self):
+        turn = self.meta["x-codex-turn-metadata"]
+        turn.update(session_id=self.thread)
+        for origin in ("user", "agent_created_thread"):
+            for trigger in (
+                "composer",
+                "edit_user_message",
+                "composer_queue",
+                "composer_queue_run_now",
+            ):
+                with self.subTest(origin=origin, trigger=trigger):
+                    turn.update(thread_source=origin, turn_trigger=trigger)
+                    self.assertEqual(agent["validate"](self.req)[-1], "hello")
+                    for field, value in [
+                        ("thread_source", "subagent"),
+                        ("session_id", "other"),
+                    ]:
+                        with (
+                            patch.dict(turn, {field: value}),
+                            self.assertRaises(agent["Refusal"]),
+                        ):
+                            agent["validate"](self.req)
+        for trigger in (
+            "reconnect",
+            "app_update_resume",
+            "app_tool_create_thread",
+            "app_tool_send_message",
+            "safety_buffer_retry",
+            "automation_cron_run",
+            "composer_predictions",
+            "unknown",
+        ):
+            with (
+                patch.dict(turn, turn_trigger=trigger),
+                self.assertRaises(agent["Refusal"]),
+            ):
+                agent["validate"](self.req)
+
+    def test_partial_result(self):
+        check = agent["task_result"]
+        result = {"status": "SUCCESS", "response": "A useful summary."}
+        self.assertEqual(check(result, 0), result["response"])
+        result["denied_actions"] = [
+            {"action": "read_file", "display_name": "private path"}
+        ]
+        with self.assertRaises(agent["Refusal"]) as err:
+            check(result, 0)
+        msg = str(err.exception)
+        self.assertIn("file read", msg)
+        self.assertNotIn(result["response"], msg)
+        self.assertNotIn("private path", msg)
+        result["response"] = ""
+        with self.assertRaisesRegex(agent["Refusal"], "file read"):
+            check(result, 0)
+
+    def test_cli_notice(self):
+        async def test(text):
+            stream = asyncio.StreamReader()
+            stream.feed_data(b"." * 8170 + text)
+            stream.feed_eof()
+            return await agent["permission_notice"](stream)
+
+        notice = (
+            b"permission that headless mode cannot prompt for, so it was auto-denied."
+        )
+        self.assertTrue(asyncio.run(test(notice)))
+        self.assertFalse(asyncio.run(test(b"unrelated permission warning")))
+        with self.assertRaisesRegex(agent["Refusal"], "blocked"):
+            agent["task_result"]({"status": "SUCCESS", "response": "Done"}, 0, True)
+
+    def test_inherited_pipe(self):
+        class Exited:
+            async def wait(self):
+                return 0
+
+        async def scenario():
+            pipe = asyncio.StreamReader()
+            pending = asyncio.create_task(agent["permission_notice"](pipe))
+            with self.assertRaisesRegex(agent["Refusal"], "close cleanly"):
+                await agent["finish_task"](
+                    Exited(), {"status": "SUCCESS"}, pending, grace=0.01
+                )
+            self.assertTrue(pending.cancelled())
+
+        asyncio.run(scenario())
+
     def test_during_setup(self):
         import fcntl
         import os

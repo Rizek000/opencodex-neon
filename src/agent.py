@@ -73,8 +73,24 @@ def validate(params):
         "user_prompt",
         "user_initiated",
     }
+    # A user can edit a prompt or submit another while a reply is in flight.
+    # Never accept app-tool submissions, reconnects or automatic retries.
+    if (
+        source in ("user", "agent_created_thread")
+        and top_level
+        and trigger
+        in {
+            "edit_user_message",
+            "composer_queue",
+            "composer_queue_run_now",
+        }
+    ):
+        direct = True
     if not (direct or (top_level and no_origin)):
-        raise Refusal("Neon requires a direct user turn in a local chat.")
+        raise Refusal(
+            "Neon did not send this task. Type it in the local project's chat box "
+            "and press Send. Automatic and background messages are blocked."
+        )
     if "session_id" in turn and not top_level:
         raise Refusal("Neon requires a top-level Codex session.")
     if meta.get("threadId") != turn.get("thread_id"):
@@ -183,6 +199,72 @@ def save(path, data):
     staging.replace(path)
 
 
+async def permission_notice(stderr):
+    # Do not log CLI diagnostics. Some versions only report soft denials here.
+    tail = b""
+    denied = False
+    while chunk := await stderr.read(8192):
+        data = tail + chunk
+        if (
+            b"permission that headless mode cannot prompt for" in data
+            and b"auto-denied" in data
+        ):
+            denied = True
+        tail = data[-256:]
+    return denied
+
+
+def task_result(result, exit_code, notice=False):
+    denied = (result or {}).get("denied_actions")
+    if denied or notice:
+        # Never echo display_name, arguments, file paths or stderr.
+        labels = {
+            "read_file": "file read",
+            "write_file": "file write",
+            "edit_file": "file edit",
+            "run_command": "command",
+            "mcp": "tool call",
+        }
+        actions = sorted(
+            {
+                labels.get(item.get("action"), "tool call")
+                for item in (denied or [])
+                if isinstance(item, dict)
+            }
+        )
+        blocked = ", ".join(actions) or "tool call"
+        raise Refusal(
+            f"Antigravity blocked a {blocked} that needed approval. "
+            "This chat is running without interactive permissions. "
+            "Check for partial work before retrying. You can paste the relevant "
+            "non-sensitive context and ask Neon to continue without that action."
+        )
+    if exit_code or not result or result.get("status") != "SUCCESS":
+        raise Refusal(
+            "Antigravity did not complete the task. Check CLI sign-in and subscription limits."
+        )
+    answer = (result.get("response") or "").strip()
+    if not answer:
+        raise Refusal("Neon returned no text.")
+    return answer
+
+
+async def finish_task(proc, result, diagnostics, grace=4):
+    # Once the single turn ends, a child can still hold the CLI pipes open.
+    # Bound both waits and let run_task's finally block reap the process group.
+    try:
+        async with asyncio.timeout(grace):
+            code = await proc.wait()
+            notice = await diagnostics
+    except TimeoutError:
+        if (result or {}).get("denied_actions"):
+            return task_result(result, None)
+        raise Refusal(
+            "Antigravity did not close cleanly. Check for partial work before retrying."
+        )
+    return task_result(result, code, notice)
+
+
 async def delegate(params):
     thread, tid, task = validate(params)
     fd = os.open(ROOT, os.O_RDONLY)
@@ -256,9 +338,10 @@ async def run_task(thread, tid, task):
             start_new_session=True,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
             limit=4194304,
         )
+        diagnostics = asyncio.create_task(permission_notice(proc.stderr))
         try:
             initialized = False
             result = None
@@ -295,20 +378,10 @@ async def run_task(thread, tid, task):
                         proc.stdin.close()
                     elif event.get("event") == "result" and initialized:
                         result = event["result"]
-                await proc.wait()
-            if result and result.get("denied_actions"):
-                raise Refusal(
-                    "Antigravity denied an action. This chat cannot approve interactive CLI prompts. Check for partial work before retrying."
-                )
-            if proc.returncode or not result or result.get("status") != "SUCCESS":
-                raise Refusal(
-                    "Antigravity did not complete the task. Check CLI sign-in and subscription limits."
-                )
-            answer = result.get("response", "").strip()
-            if not answer:
-                raise Refusal("Neon returned no text.")
-            return answer
+                        break
+                return await finish_task(proc, result, diagnostics)
         finally:
+            diagnostics.cancel()
             await stop(proc)
 
 
