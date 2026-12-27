@@ -1,0 +1,29 @@
+{
+  "adapter": "openai-chat",
+  "authMode": "local",
+  "allowPrivateNetwork": true,
+  "proxy": null,
+  "modelDisplayNames": {
+    "antigravity-xhigh": "Neon XHigh · Antigravity Agent"
+  },
+  "defaultModel": "antigravity-xhigh",
+  "models": [
+    "antigravity-xhigh"
+  ],
+  "liveModels": false,
+  "codexToolMode": "shell",
+  "inputModalities": [
+    "text"
+  ],
+  "modelReasoningEfforts": {
+    "antigravity-xhigh": [
+      "xhigh"
+    ]
+  },
+  "modelDefaultReasoningEfforts": {
+    "antigravity-xhigh": "xhigh"
+  },
+  "modelSuppressSyntheticMax": {
+    "antigravity-xhigh": true
+  }
+}
