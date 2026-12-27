@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="468" viewBox="0 0 1280 468" role="img" aria-labelledby="title description">
+  <title id="title">One task in a Neon conversation</title>
+  <desc id="description">Codex desktop sends a complete task to Neon in the Antigravity CLI. Neon can ask Astra for an independent check, verify the answer and reply to the chat.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0a0914"/>
+      <stop offset="1" stop-color="#111024"/>
+    </linearGradient>
+    <radialGradient id="aurora">
+      <stop stop-color="#cf6ea8" stop-opacity=".46"/>
+      <stop offset=".43" stop-color="#6534a5" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#352675" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="star" x1="0" y1="0" x2=".45" y2="1">
+      <stop stop-color="#ffdfaa"/>
+      <stop offset=".5" stop-color="#ff9182"/>
+      <stop offset="1" stop-color="#b381ff"/>
+    </linearGradient>
+    <linearGradient id="signal">
+      <stop stop-color="#a796fa"/>
+      <stop offset="1" stop-color="#ffb593"/>
+    </linearGradient>
+    <linearGradient id="guide" x2="0" y2="1">
+      <stop stop-color="#afa3dd" stop-opacity=".14"/>
+      <stop offset=".4" stop-color="#b7a2eb" stop-opacity=".6"/>
+      <stop offset=".8" stop-color="#b7a2eb" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#afa3dd" stop-opacity=".14"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1280" height="468" rx="24"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <path d="M0 0H1280V468H0z" fill="url(#sky)"/>
+    <ellipse cx="640" cy="-84" rx="431" ry="351" fill="url(#aurora)"/>
+    <ellipse cx="641" cy="572" rx="580" ry="206" fill="url(#aurora)" opacity=".42"/>
+    <g fill="#e2deff">
+      <circle cx="266" cy="67" r=".9"/><circle cx="330" cy="101" r="1.4"/>
+      <circle cx="403" cy="39" r="1.2"/><circle cx="456" cy="83" r=".7"/>
+      <circle cx="534" cy="44" r="1.8"/><circle cx="717" cy="54" r="1.2"/>
+      <circle cx="827" cy="36" r=".8"/><circle cx="954" cy="74" r="1.4"/>
+      <circle cx="1206" cy="158" r="1.2"/><circle cx="84" cy="341" r="1"/>
+    </g>
+
+    <g transform="translate(166 64)" fill="none" stroke="#cec3ff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="-28" y="-21" width="56" height="42" rx="8"/>
+      <path d="m-15-7 8 7-8 7M0 7h13"/>
+    </g>
+    <path d="M640 31C643 53 651 61 672 64C651 67 643 75 640 97C637 75 629 67 608 64C629 61 637 53 640 31Z" fill="url(#star)"/>
+    <g transform="translate(1114 64) rotate(-27)" stroke="#cec3ff" stroke-width="3" fill="none">
+      <circle r="20"/>
+      <ellipse rx="34" ry="9"/>
+      <circle cx="-25" cy="-6" r="3" fill="#cec3ff"/>
+    </g>
+    <g text-anchor="middle" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">
+      <g font-size="35" font-weight="600" letter-spacing="-1" fill="#faf8ff">
+        <text x="166" y="139">Codex desktop</text>
+        <text x="640" y="139">Neon</text>
+        <text x="1114" y="139">Astra</text>
+      </g>
+      <path d="M166 168V442M640 168V442M1114 168V442" stroke="url(#guide)" stroke-width="2.5" stroke-dasharray="4 6"/>
+      <g font-size="29" fill="#f3efff" letter-spacing="-.45">
+        <text x="403" y="210">Complete task</text>
+        <text x="403" y="373">Final answer</text>
+      </g>
+      <g font-size="29" fill="#d0c4f8" letter-spacing="-.45">
+        <text x="877" y="258">Optional check</text>
+        <text x="877" y="332">Second opinion</text>
+      </g>
+    </g>
+    <g stroke="url(#signal)" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M166 233H628M178 396H640"/>
+    </g>
+    <g stroke="#b19efc" stroke-dasharray="7 9" stroke-width="2.5" stroke-linecap="round">
+      <path d="M640 281H1101M652 355H1114"/>
+    </g>
+    <g fill="#ffb593">
+      <path d="M640 233l-19-9 4 9-4 9z"/>
+      <circle cx="640" cy="396" r="6"/>
+    </g>
+    <g fill="#b9a8ff">
+      <circle cx="166" cy="233" r="6"/>
+      <circle cx="640" cy="281" r="5"/>
+      <circle cx="1114" cy="355" r="5"/>
+      <path d="M166 396l19-9-4 9 4 9zM1114 281l-19-9 4 9-4 9zM640 355l19-9-4 9 4 9z"/>
+    </g>
+  </g>
+</svg>

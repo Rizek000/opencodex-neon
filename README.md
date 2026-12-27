@@ -1,23 +1,30 @@
-![OpenCodex Neon](assets/header.svg)
+![Neon for OpenCodex](assets/neon.svg)
 
-**Make Neon XHigh the default for new chats in one Codex project.** Neon leads the task in the Antigravity CLI. It can ask GPT-6.3 Astra at xhigh to check a specific question, then verify the answer itself.
+**Run Neon in Codex desktop through the Antigravity CLI.** Give Neon a task, continue the conversation in the same chat, and ask GPT-6.3 Astra for an independent check when it helps.
 
-![Codex sends a task to Neon. Neon can consult Astra through the Codex CLI.](assets/flow.svg)
+[Install](#install) · [How it works](#how-it-works) · [Remove](#remove) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 
-## Set up one project
+## What Google allows
 
-Use a dedicated, trusted folder on macOS with Python 3.11+ and [OpenCodex](https://github.com/lidge-jun/opencodex) connected to Codex desktop. Put `ocx`, `agy` and `codex` on your PATH. Sign in to Antigravity with Google and to Codex CLI with ChatGPT using its file credential store. Both accounts need access to the selected models.
+The [Antigravity FAQ](https://antigravity.google/docs/faq/) allows a third-party UI to call the unmodified Antigravity runtime through supported interfaces, including the [headless CLI](https://antigravity.google/docs/cli/headless/). Google prohibits using Antigravity credentials outside that runtime or turning it into a raw model proxy for another system.
 
-**Save active work first.** Applying or removing the patch restarts OpenCodex and the Codex app servers. OpenCodex relaunches the desktop app when its picker needs a refresh. This can interrupt other chats.
+This community integration hands the CLI a complete task. Antigravity handles sign-in, conversation state, tools and execution. The FAQ describes an allowed integration method. It gives no project-specific approval or guarantee of continued access. Account limits and terms still apply.
 
-Start in the project folder. Run the authorization command yourself once if the folder isn't already approved in default mode.
+## Install
+
+You need macOS, Python 3.11+, [OpenCodex](https://github.com/lidge-jun/opencodex) connected to Codex desktop, and `ocx`, `agy` and `codex` on your PATH. Sign in to Antigravity with Google and to Codex CLI with ChatGPT using its file credential store. Check that your accounts include Neon XHigh and GPT-6.3 Astra.
+
+> [!IMPORTANT]
+> Save active work first. Applying or removing the integration restarts OpenCodex and the Codex app servers. OpenCodex also relaunches the desktop app when its picker needs a refresh. This can interrupt other chats.
+
+**1. Authorize a trusted project.** Start in the project folder. Skip the second line if you already authorized it in default mode.
 
 ```sh
 project="$(pwd -P)"
 ocx agy-task enable --workspace "$project" --mode default
 ```
 
-In the same terminal, clone the patch beside your project and apply it.
+**2. Install from a sibling folder.** In the same terminal, run the following commands.
 
 ```sh
 cd ..
@@ -26,24 +33,28 @@ cd opencodex-neon
 python3 -I neon.py apply "$project"
 ```
 
-Open the project in Codex and choose **New chat**. Look for **Neon XHigh · Antigravity Agent**. Try asking it to “Have Astra check the sum of 1 through 31 and verify it independently.” Both answers should be 496.
+**3. Start a chat.** In Codex desktop, open that project and choose **New chat**. The picker should show **Neon XHigh · Antigravity Agent**. Try this short check.
 
-## Remove or retry
+> Ask Astra to sum the integers from 1 through 31. Verify the result independently and tell me whether you agree.
 
-Run these commands from the patch folder.
-
-| Command | Effect |
-| --- | --- |
-| `python3 -I neon.py destroy` | Restore the previous project settings and remove the selector, worker and OpenCodex entry. |
-| `python3 -I neon.py restart` | Retry the Codex client restart without reinstalling. |
-
-Use `--keep-client` on apply or destroy to defer the client restart. Run `restart` when ready. Removal keeps conversation history, local session IDs and your workspace authorization. If a managed file has changed, review and restore it before retrying.
+Both answers should be **496**. Ask a follow-up in the same chat to check that Neon remembers the task.
 
 ## How it works
 
-- The picker entry can appear globally. Only the selected project gets the default and the delegation tool. One installation supports one project.
-- A loopback selector requests a local tool call. The tool checks workspace authorization and starts the [Antigravity CLI](https://antigravity.google/docs/cli/headless/) in sandbox mode. Each chat resumes its own Antigravity conversation.
-- The current text task goes to Antigravity. Neon can share selected context with a temporary, read-only Astra worker. This can use both subscriptions. Keep sensitive data out of prompts and use a project you trust.
-- Generated files under `.codex` and `.agents` contain machine-specific paths. Keep them out of version control. The installer refuses conflicting settings and unmanaged installations.
+![Codex passes the task to Neon in Antigravity. Neon can consult Astra, check its answer and return the result.](assets/session.svg)
 
-Text tasks only. Interactive CLI approval prompts cannot be answered from this chat. This community patch uses the CLI for whole tasks. Access and limits follow the [Antigravity FAQ](https://antigravity.google/docs/faq/) and your subscriptions.
+- **One project.** The picker entry can appear globally. Only the authorized project gets the delegation tool and the Neon XHigh default for new chats. One installation supports one project.
+- **One conversation per chat.** A loopback selector requests a local tool call. The tool verifies workspace approval and sends the current text task to the sandboxed Antigravity CLI. Follow-ups resume the same CLI conversation.
+- **Optional second opinion.** Neon can send selected context to a temporary, read-only GPT-6.3 Astra worker at xhigh. This can use both subscriptions. Keep sensitive data out of prompts and review the [security policy](SECURITY.md).
+
+Only text tasks are supported. Interactive CLI approval prompts cannot be answered inside the chat. Generated files under `.codex` and `.agents` can contain local paths. Keep them out of version control.
+
+## Remove
+
+From the integration folder, run `python3 -I neon.py destroy`. This restores the original project settings and removes the managed selector, worker and OpenCodex entry. It keeps existing conversations, session IDs and workspace authorization.
+
+If a managed file changed, review and restore it before retrying. To defer the desktop restart, pass `--keep-client` to `apply` or `destroy`. Run `python3 -I neon.py restart` to refresh the client later or retry a failed restart.
+
+## License
+
+[MIT](LICENSE). The software is provided as is, without warranty. The license covers this repository. Third-party services and tools retain their own terms.

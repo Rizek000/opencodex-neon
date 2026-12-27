@@ -2,6 +2,11 @@
 *
 !/.gitignore
 !/README.md
+!/LICENSE
+!/CONTRIBUTING.md
+!/SECURITY.md
+!/.github/
+!/.github/CODEOWNERS
 !/neon.py
 !/src/
 !/src/agent.py
@@ -13,5 +18,5 @@
 !/tests/test_local.py
 !/tests/test_setup.py
 !/assets/
-!/assets/header.svg
-!/assets/flow.svg
+!/assets/neon.svg
+!/assets/session.svg

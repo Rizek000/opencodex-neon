@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="title description">
+  <title id="title">Neon for OpenCodex</title>
+  <desc id="description">A pearl white Neon wordmark beside a violet eclipse. A small moon traces a fine orbit through the light.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2=".6">
+      <stop stop-color="#080810"/>
+      <stop offset=".54" stop-color="#100e20"/>
+      <stop offset="1" stop-color="#161330"/>
+    </linearGradient>
+    <radialGradient id="corona">
+      <stop offset=".42" stop-color="#fff5ee"/>
+      <stop offset=".514" stop-color="#ffc0b0"/>
+      <stop offset=".56" stop-color="#fd8388" stop-opacity=".85"/>
+      <stop offset=".65" stop-color="#cf54ab" stop-opacity=".54"/>
+      <stop offset=".77" stop-color="#783dc7" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#302299" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="violet">
+      <stop offset=".6" stop-color="#8872ff"/>
+      <stop offset=".72" stop-color="#7551ff" stop-opacity=".68"/>
+      <stop offset=".84" stop-color="#4c35d3" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#5241ea" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="night" cx=".62" cy=".64" r=".66">
+      <stop stop-color="#060611"/>
+      <stop offset=".7" stop-color="#090816"/>
+      <stop offset=".87" stop-color="#14102b"/>
+      <stop offset=".95" stop-color="#321c44"/>
+      <stop offset="1" stop-color="#673155"/>
+    </radialGradient>
+    <linearGradient id="rim" x1=".09" y1=".18" x2=".95" y2=".69">
+      <stop stop-color="#ff8573"/>
+      <stop offset=".13" stop-color="#ffffea"/>
+      <stop offset=".3" stop-color="#ffe4fa"/>
+      <stop offset=".59" stop-color="#b794ff"/>
+      <stop offset=".82" stop-color="#5745eb"/>
+      <stop offset="1" stop-color="#242057"/>
+    </linearGradient>
+    <linearGradient id="orbit">
+      <stop stop-color="#ddabff" stop-opacity=".25"/>
+      <stop offset=".32" stop-color="#ffc6b8" stop-opacity=".85"/>
+      <stop offset=".66" stop-color="#c1bffa" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#6551d2" stop-opacity=".38"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="white"/>
+      <stop offset=".065" stop-color="#fff0d3"/>
+      <stop offset=".18" stop-color="#ffddb9" stop-opacity=".97"/>
+      <stop offset=".43" stop-color="#ff977f" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#ff556d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moon" cx=".22" cy=".16" r=".89">
+      <stop stop-color="#fff9f3"/>
+      <stop offset=".25" stop-color="#ffccb8"/>
+      <stop offset=".54" stop-color="#b277af"/>
+      <stop offset=".73" stop-color="#553673"/>
+      <stop offset="1" stop-color="#1b1637"/>
+    </radialGradient>
+    <linearGradient id="star" x1="0" y1="0" x2=".45" y2="1">
+      <stop stop-color="#ffcea0"/>
+      <stop offset=".4" stop-color="#ff907a"/>
+      <stop offset="1" stop-color="#aa79ff"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1280" height="420" rx="24"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0h1280v420H0z"/>
+    <circle cx="1040" cy="331" r="430" fill="url(#violet)"/>
+    <circle cx="978" cy="339" r="486" fill="url(#corona)"/>
+
+    <g fill="#eae4ff">
+      <circle cx="63" cy="51" r=".8"/><circle cx="337" cy="61" r="1" opacity=".65"/>
+      <circle cx="454" cy="336" r="1.2"/><circle cx="188" cy="382" r=".8"/>
+      <circle cx="514" cy="76" r=".9"/><circle cx="527" cy="286" r="1.5"/>
+      <circle cx="584" cy="150" r="1.8"/><circle cx="570" cy="170" r=".65"/>
+      <circle cx="645" cy="37" r=".85"/><circle cx="604" cy="360" r="1.5"/>
+      <circle cx="628" cy="221" r="1"/><circle cx="693" cy="174" r=".9"/>
+      <circle cx="724" cy="109" r="1.5"/><circle cx="794" cy="41" r="1.1"/>
+      <circle cx="788" cy="52" r=".6"/><circle cx="860" cy="83" r="1.5"/>
+      <circle cx="895" cy="47" r=".7"/><circle cx="1046" cy="27" r="1.2"/>
+      <circle cx="1113" cy="74" r="1.1"/><circle cx="1176" cy="42" r="1.65"/>
+      <circle cx="1205" cy="135" r=".9"/><circle cx="1243" cy="58" r=".8"/>
+      <circle cx="1246" cy="154" r="1.9"/><circle cx="730" cy="378" r=".65"/>
+    </g>
+    <g transform="translate(0 -56) rotate(-23 1000 340)" fill="none" stroke="url(#orbit)">
+      <ellipse cx="1000" cy="340" rx="488" ry="104"/>
+      <ellipse cx="1000" cy="340" rx="522" ry="121" opacity=".4"/>
+    </g>
+    <circle cx="1000" cy="340" r="270" fill="url(#rim)"/>
+    <circle cx="1001" cy="343" r="269.5" fill="url(#night)"/>
+    <g transform="translate(0 -56) rotate(-23 1000 340)" fill="none" stroke="url(#orbit)">
+      <path d="M512 340a488 104 0 0 0 976 0" stroke-width="1.6"/>
+      <path d="M478 340a522 121 0 0 0 1044 0" opacity=".55"/>
+    </g>
+
+    <g transform="translate(831 130) rotate(-17)">
+      <circle r="116" fill="url(#light)"/>
+      <ellipse rx="186" ry="5" fill="url(#light)" opacity=".6"/>
+      <path d="M-94 0C-10-4-5-5 0-38C5-5 10-4 94 0C10 4 5 5 0 38C-5 5-10 4-94 0" fill="#ffffec"/>
+    </g>
+    <circle cx="1130" cy="339.5" r="23" fill="url(#moon)"/>
+    <circle cx="1130" cy="339.5" r="23" fill="none" stroke="#f8c3ff" stroke-opacity=".28"/>
+    <path transform="translate(650 91)" d="M0-12Q1-1 12 0Q1 1 0 12Q-1 1-12 0Q-1-1 0-12" fill="#f3eaff"/>
+
+    <g fill="#faf9ff" fill-rule="evenodd" transform="translate(83 113) scale(1.05)">
+      <path d="M0 124V0H21L83 88V0H105V124H85L22 35V124Z"/>
+      <path d="M206 84H139C140 100 149 108 164 108C175 108 182 103 186 95L205 100C199 116 184 126 163 126C135 126 117 107 117 78C117 49 136 30 162 30C190 30 206 50 206 77ZM139 69H185C184 56 176 47 162 47C150 47 141 55 139 69Z"/>
+      <path d="M261 30C288 30 308 50 308 78S288 126 261 126S214 106 214 78S234 30 261 30ZM261 49C246 49 236 61 236 78S246 107 261 107S286 95 286 78S276 49 261 49Z"/>
+      <path d="M320 124V32H341V45C347 36 357 30 371 30C392 30 405 44 405 67V124H383V72C383 57 376 49 364 49C351 49 342 58 342 74V124Z"/>
+      <path d="M426-10C428 8 434 14 451 16C434 18 428 24 426 42C424 24 418 18 401 16C418 14 424 8 426-10Z" fill="url(#star)"/>
+    </g>
+    <text x="84" y="310" fill="#c8c6df" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="44" font-weight="400" letter-spacing="-1.5">for OpenCodex</text>
+  </g>
+</svg>
